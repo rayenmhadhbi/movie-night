@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍿 House Movie Night - Shared Polls</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            font-family: 'Poppins', sans-serif;
+        }
+        
+        body {
+            overflow-x: hidden;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-20px); }
+        }
+        
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); }
+            50% { box-shadow: 0 0 40px rgba(59, 130, 246, 0.8); }
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .float-animation {
+            animation: float 3s ease-in-out infinite;
+        }
+        
+        .glow-button {
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+        
+        .slide-in {
+            animation: slideIn 0.5s ease-out;
+        }
+        
+        .hover-lift {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .hover-lift:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .movie-card {
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .movie-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: left 0.5s;
+        }
+        
+        .movie-card:hover::before {
+            left: 100%;
+        }
+        
+        .gradient-text {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .neon-border {
+            border: 2px solid;
+            border-image: linear-gradient(45deg, #f093fb 0%, #f5576c 100%) 1;
+        }
+        
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+        
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            animation: twinkle 3s infinite;
+        }
+        
+        .emoji-rain {
+            position: fixed;
+            font-size: 2rem;
+            animation: fall 3s linear;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        
+        @keyframes fall {
+            to {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        .glassmorphism {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .button-pop {
+            transition: all 0.2s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+        
+        .button-pop:active {
+            transform: scale(0.95);
+        }
+
+        .pulse-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // TMDB API
+        const TMDB_API_KEY = '8265bd1679663a7ea12ac168da84d2e8';
+        const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
+        const TMDB_IMAGE_BASE = 'https://image.tmdb.org/t/p/w500';
+
+        // Fun movie quotes for placeholders
+        const movieQuotes = [
+            "What's your nickname, director? 🎬",
+            "Enter your name, superstar! ⭐",
+            "Who's ready for movie night? 🍿",
+            "Your name please, film critic! 🎥"
+        ];
+
+        const searchPlaceholders = [
+            "Search for a blockbuster... 🎭",
+            "Find your favorite flick... 🎞️",
+            "What movie are we watching? 🎬",
+            "Search the cinema vault... 🎪"
+        ];
+
+        // Confetti celebration
+        const celebrate = () => {
+            const duration = 3000;
+            const end = Date.now() + duration;
+
+            const colors = ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#ffd700'];
+
+            (function frame() {
+                confetti({
+                    particleCount: 3,
+                    angle: 60,
+                    spread: 55,
+                    origin: { x: 0 },
+                    colors: colors
+                });
+                confetti({
+                    particleCount: 3,
+                    angle: 120,
+                    spread: 55,
+                    origin: { x: 1 },
+                    colors: colors
+                });
+
+                if (Date.now() < end) {
+                    requestAnimationFrame(frame);
+                }
+            }());
+        };
+
+        // Emoji rain effect
+        const createEmojiRain = (emoji) => {
+            const emojiEl = document.createElement('div');
+            emojiEl.className = 'emoji-rain';
+            emojiEl.textContent = emoji;
+            emojiEl.style.left = Math.random() * 100 + 'vw';
+            emojiEl.style.animationDuration = (Math.random() * 2 + 2) + 's';
+            document.body.appendChild(emojiEl);
+            setTimeout(() => emojiEl.remove(), 3000);
+        };
+
+        // ⚡ CONFIGURATION - Replace these with your JSONBin details
+        const JSONBIN_CONFIG = {
+            BIN_ID: '69218683d0ea881f40f88a40', // Replace with your actual bin ID
+            API_KEY: '$2a$10$HRMjceoGAD7EQdMuO6kPau/IXadoiMHeghAAu9TqT90Xjk1QRArCe', // Replace with your actual API key
+            BASE_URL: 'https://api.jsonbin.io/v3'
+        };
+
+        // 📝 QUICK SETUP:
+        // 1. Go to https://jsonbin.io/ and create a free account
+        // 2. Get your API key from the API Keys section
+        // 3. Create a new bin with: {"users":[],"polls":[]}
+        // 4. Copy the Bin ID and API Key above
+        // 5. Deploy to Netlify for shared access!
+
+        function App() {
+            const [currentUser, setCurrentUser] = useState(null);
+            const [users, setUsers] = useState([]);
+            const [polls, setPolls] = useState([]);
+            const [activePoll, setActivePoll] = useState(null);
+            const [view, setView] = useState('login');
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState(null);
+            const [syncStatus, setSyncStatus] = useState('🔄 Syncing...');
+            const [isConfigured, setIsConfigured] = useState(false);
+            const [lastUpdate, setLastUpdate] = useState(null);
+            const saveTimeoutRef = useRef(null);
+
+            // Check if JSONBin is configured
+            useEffect(() => {
+                const configured = 
+                    JSONBIN_CONFIG.BIN_ID !== 'YOUR_BIN_ID_HERE' && 
+                    !JSONBIN_CONFIG.API_KEY.includes('YOUR_API_KEY_HERE');
+                setIsConfigured(configured);
+                
+                if (!configured) {
+                    console.log('📌 JSONBin not configured. Using local storage mode.');
+                    console.log('📌 To enable shared data, update JSONBIN_CONFIG in this file.');
+                }
+            }, []);
+
+            // Load shared data from JSONBin
+            const loadSharedData = async (showLoadingStatus = true) => {
+                try {
+                    if (showLoadingStatus) {
+                        setSyncStatus('🔄 Loading...');
+                    }
+                    
+                    // Use localStorage if JSONBin not configured
+                    if (!isConfigured) {
+                        const savedUsers = localStorage.getItem('movieNightUsers');
+                        const savedPolls = localStorage.getItem('movieNightPolls');
+                        if (savedUsers) setUsers(JSON.parse(savedUsers));
+                        if (savedPolls) setPolls(JSON.parse(savedPolls));
+                        setLoading(false);
+                        setSyncStatus('💾 Local Mode');
+                        return;
+                    }
+
+                    const response = await fetch(`${JSONBIN_CONFIG.BASE_URL}/b/${JSONBIN_CONFIG.BIN_ID}/latest`, {
+                        method: 'GET',
+                        headers: {
+                            'X-Master-Key': JSONBIN_CONFIG.API_KEY,
+                            'X-Bin-Meta': 'false'
+                        }
+                    });
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        
+                        // Validate data structure
+                        const validData = {
+                            users: Array.isArray(data.users) ? data.users : [],
+                            polls: Array.isArray(data.polls) ? data.polls : []
+                        };
+                        
+                        setUsers(validData.users);
+                        setPolls(validData.polls);
+                        setLastUpdate(new Date().toLocaleTimeString());
+                        setSyncStatus('✅ Synced');
+                        setError(null);
+                        
+                        // Update current user if exists
+                        if (currentUser) {
+                            const updatedUser = validData.users.find(u => u.id === currentUser.id);
+                            if (updatedUser) {
+                                setCurrentUser(updatedUser);
+                                localStorage.setItem('currentUser', JSON.stringify(updatedUser));
+                            }
+                        }
+                    } else if (response.status === 404) {
+                        // Initialize with empty data
+                        console.log('Initializing new database...');
+                        await saveSharedData([], [], true);
+                        setSyncStatus('✅ Initialized');
+                    } else {
+                        throw new Error(`Server error: ${response.status}`);
+                    }
+                } catch (err) {
+                    console.error('Load error:', err);
+                    setSyncStatus('⚠️ Offline');
+                    setError('Unable to connect to shared database');
+                    
+                    // Fallback to localStorage
+                    const savedUsers = localStorage.getItem('movieNightUsers');
+                    const savedPolls = localStorage.getItem('movieNightPolls');
+                    if (savedUsers) setUsers(JSON.parse(savedUsers));
+                    if (savedPolls) setPolls(JSON.parse(savedPolls));
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            // Save shared data to JSONBin
+            const saveSharedData = async (usersData, pollsData, immediate = false) => {
+                // Always save to localStorage first
+                localStorage.setItem('movieNightUsers', JSON.stringify(usersData));
+                localStorage.setItem('movieNightPolls', JSON.stringify(pollsData));
+                
+                if (!isConfigured) {
+                    return;
+                }
+
+                // Clear existing timeout
+                if (saveTimeoutRef.current && !immediate) {
+                    clearTimeout(saveTimeoutRef.current);
+                }
+
+                const performSave = async () => {
+                    try {
+                        setSyncStatus('📤 Saving...');
+                        
+                        const response = await fetch(`${JSONBIN_CONFIG.BASE_URL}/b/${JSONBIN_CONFIG.BIN_ID}`, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Master-Key': JSONBIN_CONFIG.API_KEY
+                            },
+                            body: JSON.stringify({
+                                users: usersData,
+                                polls: pollsData,
+                                lastUpdated: new Date().toISOString()
+                            })
+                        });
+                        
+                        if (!response.ok) {
+                            throw new Error(`Save failed: ${response.status}`);
+                        }
+                        
+                        setSyncStatus('✅ Saved');
+                        setError(null);
+                        setTimeout(() => setSyncStatus('✅ Synced'), 1500);
+                    } catch (err) {
+                        console.error('Save error:', err);
+                        setSyncStatus('⚠️ Save Failed');
+                        setError('Changes saved locally only');
+                    }
+                };
+
+                if (immediate) {
+                    await performSave();
+                } else {
+                    // Debounce saves for 1 second
+                    saveTimeoutRef.current = setTimeout(performSave, 1000);
+                }
+            };
+
+            // Initial load
+            useEffect(() => {
+                const savedCurrentUser = localStorage.getItem('currentUser');
+                if (savedCurrentUser) {
+                    const user = JSON.parse(savedCurrentUser);
+                    setCurrentUser(user);
+                    setView('home');
+                }
+                loadSharedData();
+            }, [isConfigured]);
+
+            // Auto-refresh for shared data
+            useEffect(() => {
+                if (view !== 'login' && isConfigured) {
+                    const interval = setInterval(() => {
+                        loadSharedData(false);
+                    }, 5000); // Refresh every 5 seconds
+                    
+                    return () => clearInterval(interval);
+                }
+            }, [view, isConfigured]);
+
+            // Save when data changes
+            useEffect(() => {
+                if (!loading && (users.length > 0 || polls.length >= 0)) {
+                    saveSharedData(users, polls);
+                }
+            }, [users, polls]);
+
+            useEffect(() => {
+                if (currentUser) {
+                    localStorage.setItem('currentUser', JSON.stringify(currentUser));
+                }
+            }, [currentUser]);
+
+            const updateUserNickname = (userId, newNickname) => {
+                if (!newNickname.trim()) return;
+                
+                const updatedUsers = users.map(u => 
+                    u.id === userId ? { ...u, nickname: newNickname.trim() } : u
+                );
+                setUsers(updatedUsers);
+                
+                if (currentUser.id === userId) {
+                    setCurrentUser({ ...currentUser, nickname: newNickname.trim() });
+                }
+            };
+
+            const deletePoll = (pollId) => {
+                if (window.confirm('Are you sure you want to delete this poll? This action cannot be undone.')) {
+                    setPolls(polls.filter(p => p.id !== pollId));
+                    if (activePoll === pollId) {
+                        setActivePoll(null);
+                    }
+                    createEmojiRain('🗑️');
+                }
+            };
+
+            const handleLogin = (nickname) => {
+                let user = users.find(u => u.nickname.toLowerCase() === nickname.toLowerCase());
+                
+                if (!user) {
+                    user = {
+                        id: Date.now() + Math.random(),
+                        nickname,
+                        isAdmin: users.length === 0
+                    };
+                    setUsers([...users, user]);
+                    createEmojiRain('🎉');
+                }
+                
+                setCurrentUser(user);
+                setView('home');
+            };
+
+            const handleLogout = () => {
+                setCurrentUser(null);
+                localStorage.removeItem('currentUser');
+                setView('login');
+            };
+
+            const toggleAdmin = (userId) => {
+                setUsers(users.map(u => 
+                    u.id === userId ? { ...u, isAdmin: !u.isAdmin } : u
+                ));
+                if (currentUser.id === userId) {
+                    setCurrentUser({ ...currentUser, isAdmin: !currentUser.isAdmin });
+                }
+                createEmojiRain('👑');
+            };
+
+            const createPoll = (pollData) => {
+                const newPoll = {
+                    id: Date.now() + Math.random(),
+                    ...pollData,
+                    movies: [],
+                    votes: {},
+                    status: 'open',
+                    createdAt: new Date().toISOString()
+                };
+                setPolls([...polls, newPoll]);
+                setActivePoll(newPoll.id);
+                celebrate();
+            };
+
+            const addMovie = (pollId, movie, userId) => {
+                setPolls(polls.map(poll => {
+                    if (poll.id === pollId) {
+                        const userMovies = poll.movies.filter(m => m.addedBy === userId);
+                        if (userMovies.length >= 1) {
+                            alert('You can only add one movie per poll!');
+                            return poll;
+                        }
+                        createEmojiRain('🎬');
+                        return {
+                            ...poll,
+                            movies: [...poll.movies, { ...movie, addedBy: userId, id: Date.now() + Math.random() }]
+                        };
+                    }
+                    return poll;
+                }));
+            };
+
+            const vote = (pollId, movieId) => {
+                setPolls(polls.map(poll => {
+                    if (poll.id === pollId) {
+                        const userVotes = poll.votes[currentUser.id] || [];
+                        const maxVotes = Math.min(3, poll.movies.length); // Max 3 votes
+                        
+                        if (userVotes.includes(movieId)) {
+                            // Remove vote
+                            return {
+                                ...poll,
+                                votes: {
+                                    ...poll.votes,
+                                    [currentUser.id]: userVotes.filter(id => id !== movieId)
+                                }
+                            };
+                        } else if (userVotes.length < maxVotes) {
+                            // Add vote
+                            createEmojiRain('⭐');
+                            return {
+                                ...poll,
+                                votes: {
+                                    ...poll.votes,
+                                    [currentUser.id]: [...userVotes, movieId]
+                                }
+                            };
+                        } else {
+                            alert(`You can only vote for up to ${maxVotes} movies!`);
+                            return poll;
+                        }
+                    }
+                    return poll;
+                }));
+            };
+
+            const closePoll = (pollId) => {
+                setPolls(polls.map(poll => {
+                    if (poll.id === pollId) {
+                        const voteCount = {};
+                        Object.values(poll.votes).forEach(votes => {
+                            votes.forEach(movieId => {
+                                voteCount[movieId] = (voteCount[movieId] || 0) + 1;
+                            });
+                        });
+                        
+                        let winner = null;
+                        let maxVotes = 0;
+                        poll.movies.forEach(movie => {
+                            const votes = voteCount[movie.id] || 0;
+                            if (votes > maxVotes) {
+                                maxVotes = votes;
+                                winner = movie;
+                            }
+                        });
+                        
+                        celebrate();
+                        
+                        return {
+                            ...poll,
+                            status: 'closed',
+                            winner,
+                            closedAt: new Date().toISOString()
+                        };
+                    }
+                    return poll;
+                }));
+            };
+
+            const updatePollDetails = (pollId, details) => {
+                setPolls(polls.map(poll => 
+                    poll.id === pollId ? { ...poll, ...details } : poll
+                ));
+            };
+
+            if (view === 'login') {
+                return <LoginView onLogin={handleLogin} />;
+            }
+
+            if (loading && !currentUser) {
+                return (
+                    <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 flex items-center justify-center">
+                        <div className="glassmorphism p-10 rounded-3xl text-center">
+                            <div className="text-6xl mb-4 animate-bounce">🍿</div>
+                            <h2 className="text-2xl font-bold text-white">Loading Movie Night...</h2>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 relative overflow-hidden">
+                    {/* Sync Status Badge */}
+                    <div className="fixed top-4 right-4 z-50 flex items-center gap-2">
+                        <div className="glassmorphism px-4 py-2 rounded-full flex items-center gap-2">
+                            <span className="text-white text-sm font-semibold">{syncStatus}</span>
+                            {isConfigured ? (
+                                <>
+                                    <button 
+                                        onClick={() => loadSharedData()}
+                                        className="text-white hover:text-pink-300 transition-colors"
+                                        title="Refresh data"
+                                    >
+                                        🔄
+                                    </button>
+                                    {syncStatus === '✅ Synced' && (
+                                        <span className="pulse-dot bg-green-400" title="Live sync active"></span>
+                                    )}
+                                </>
+                            ) : (
+                                <span className="text-yellow-300 text-xs" title="Configure JSONBin for shared data">
+                                    Local Only
+                                </span>
+                            )}
+                        </div>
+                        {lastUpdate && isConfigured && (
+                            <div className="glassmorphism px-3 py-1 rounded-full">
+                                <span className="text-xs text-gray-300">Last: {lastUpdate}</span>
+                            </div>
+                        )}
+                    </div>
+                    
+                    {error && (
+                        <div className="fixed top-16 right-4 z-50 glassmorphism px-4 py-2 rounded-lg bg-yellow-500 bg-opacity-20">
+                            <p className="text-yellow-300 text-sm">{error}</p>
+                        </div>
+                    )}
+
+                    {/* Animated stars background */}
+                    <Stars />
+                    
+                    <nav className="glassmorphism p-4 sticky top-0 z-40 shadow-2xl">
+                        <div className="max-w-7xl mx-auto flex justify-between items-center">
+                            <h1 className="text-3xl font-bold text-white flex items-center gap-2 float-animation">
+                                🍿 <span className="gradient-text">House Movie Night</span>
+                            </h1>
+                            <div className="flex items-center gap-4">
+                                <span className="text-white font-semibold bg-white bg-opacity-10 px-4 py-2 rounded-full">
+                                    {currentUser.nickname} 
+                                    {currentUser.isAdmin && <span className="ml-2">👑</span>}
+                                </span>
+                                <button 
+                                    onClick={handleLogout}
+                                    className="px-6 py-2 bg-gradient-to-r from-pink-500 to-red-500 text-white rounded-full hover:from-pink-600 hover:to-red-600 button-pop font-semibold shadow-lg"
+                                >
+                                    Logout
+                                </button>
+                            </div>
+                        </div>
+                    </nav>
+
+                    <div className="max-w-7xl mx-auto p-6">
+                        <div className="flex gap-3 mb-8 flex-wrap">
+                            <TabButton 
+                                active={view === 'home'}
+                                onClick={() => setView('home')}
+                                icon="🎬"
+                                label="Current Poll"
+                            />
+                            <TabButton 
+                                active={view === 'history'}
+                                onClick={() => setView('history')}
+                                icon="🏆"
+                                label="Winners"
+                            />
+                            <TabButton 
+                                active={view === 'profile'}
+                                onClick={() => setView('profile')}
+                                icon="👤"
+                                label="Profile"
+                            />
+                            {currentUser.isAdmin && (
+                                <>
+                                    <TabButton 
+                                        active={view === 'create'}
+                                        onClick={() => setView('create')}
+                                        icon="➕"
+                                        label="New Poll"
+                                    />
+                                    <TabButton 
+                                        active={view === 'admin'}
+                                        onClick={() => setView('admin')}
+                                        icon="⚙️"
+                                        label="Manage"
+                                    />
+                                </>
+                            )}
+                        </div>
+
+                        <div className="slide-in">
+                            {view === 'home' && (
+                                <PollView 
+                                    polls={polls}
+                                    activePoll={activePoll}
+                                    currentUser={currentUser}
+                                    users={users}
+                                    onAddMovie={addMovie}
+                                    onVote={vote}
+                                    onClosePoll={closePoll}
+                                    onUpdateDetails={updatePollDetails}
+                                    isConfigured={isConfigured}
+                                />
+                            )}
+
+                            {view === 'history' && (
+                                <PollHistory polls={polls} users={users} currentUser={currentUser} onDeletePoll={deletePoll} />
+                            )}
+
+                            {view === 'profile' && (
+                                <ProfileView 
+                                    currentUser={currentUser} 
+                                    onUpdateNickname={(newNickname) => updateUserNickname(currentUser.id, newNickname)}
+                                />
+                            )}
+
+                            {view === 'create' && currentUser.isAdmin && (
+                                <CreatePollView onCreatePoll={createPoll} onBack={() => setView('home')} />
+                            )}
+
+                            {view === 'admin' && currentUser.isAdmin && (
+                                <AdminView 
+                                    users={users} 
+                                    onToggleAdmin={toggleAdmin} 
+                                    currentUser={currentUser}
+                                    isConfigured={isConfigured}
+                                />
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function Stars() {
+            return (
+                <>
+                    {[...Array(50)].map((_, i) => (
+                        <div
+                            key={i}
+                            className="star"
+                            style={{
+                                width: Math.random() * 3 + 1 + 'px',
+                                height: Math.random() * 3 + 1 + 'px',
+                                top: Math.random() * 100 + '%',
+                                left: Math.random() * 100 + '%',
+                                animationDelay: Math.random() * 3 + 's'
+                            }}
+                        />
+                    ))}
+                </>
+            );
+        }
+
+        function TabButton({ active, onClick, icon, label }) {
+            return (
+                <button 
+                    onClick={onClick}
+                    className={`px-6 py-3 rounded-2xl font-bold transition-all button-pop ${
+                        active 
+                            ? 'bg-gradient-to-r from-purple-500 to-pink-500 text-white shadow-xl scale-105' 
+                            : 'glassmorphism text-white hover:bg-white hover:bg-opacity-10'
+                    }`}
+                >
+                    <span className="mr-2">{icon}</span>
+                    {label}
+                </button>
+            );
+        }
+
+        function LoginView({ onLogin }) {
+            const [nickname, setNickname] = useState('');
+            const [placeholder, setPlaceholder] = useState(movieQuotes[0]);
+
+            useEffect(() => {
+                const interval = setInterval(() => {
+                    setPlaceholder(movieQuotes[Math.floor(Math.random() * movieQuotes.length)]);
+                }, 3000);
+                return () => clearInterval(interval);
+            }, []);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (nickname.trim()) {
+                    onLogin(nickname.trim());
+                }
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-purple-900 via-blue-900 to-indigo-900 flex items-center justify-center relative overflow-hidden">
+                    <Stars />
+                    
+                    <div className="glassmorphism p-10 rounded-3xl shadow-2xl max-w-md w-full mx-4 hover-lift relative z-10">
+                        <div className="text-center mb-8 float-animation">
+                            <div className="text-7xl mb-4">🍿</div>
+                            <h1 className="text-5xl font-extrabold text-white mb-3">
+                                House Movie Night
+                            </h1>
+                            <p className="text-pink-300 text-lg font-semibold">Grab your popcorn, let's vote!</p>
+                        </div>
+                        
+                        <form onSubmit={handleSubmit}>
+                            <input
+                                type="text"
+                                value={nickname}
+                                onChange={(e) => setNickname(e.target.value)}
+                                placeholder={placeholder}
+                                className="w-full px-6 py-4 rounded-2xl mb-4 glassmorphism text-white placeholder-gray-300 border-2 border-white border-opacity-20 focus:outline-none focus:border-pink-400 transition-all text-lg"
+                            />
+                            <button
+                                type="submit"
+                                className="w-full px-6 py-4 bg-gradient-to-r from-purple-500 via-pink-500 to-red-500 text-white rounded-2xl font-bold text-lg hover:shadow-2xl transition-all button-pop glow-button"
+                            >
+                                🎬 Join the Movie Night! 🎬
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        function CreatePollView({ onCreatePoll, onBack }) {
+            const [weekName, setWeekName] = useState('');
+            const [duration, setDuration] = useState(7);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                onCreatePoll({
+                    weekName,
+                    duration,
+                    location: '',
+                    dateTime: '',
+                    food: ''
+                });
+                onBack();
+            };
+
+            return (
+                <div className="glassmorphism p-8 rounded-3xl shadow-2xl hover-lift">
+                    <h2 className="text-4xl font-bold text-white mb-6 flex items-center gap-3">
+                        ✨ Create New Poll ✨
+                    </h2>
+                    <form onSubmit={handleSubmit} className="space-y-6">
+                        <div>
+                            <label className="block text-white mb-2 font-semibold text-lg">Week Name</label>
+                            <input
+                                type="text"
+                                value={weekName}
+                                onChange={(e) => setWeekName(e.target.value)}
+                                placeholder="e.g., Epic Movie Week 🎭"
+                                required
+                                className="w-full px-6 py-3 rounded-2xl glassmorphism text-white placeholder-gray-300 border-2 border-white border-opacity-20 focus:border-pink-400 focus:outline-none"
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-white mb-2 font-semibold text-lg">Poll Duration (days)</label>
+                            <input
+                                type="number"
+                                value={duration}
+                                onChange={(e) => setDuration(e.target.value)}
+                                min="1"
+                                required
+                                className="w-full px-6 py-3 rounded-2xl glassmorphism text-white border-2 border-white border-opacity-20 focus:border-pink-400 focus:outline-none"
+                            />
+                        </div>
+                        <div className="flex gap-4">
+                            <button
+                                type="submit"
+                                className="flex-1 px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-2xl font-bold hover:shadow-xl button-pop"
+                            >
+                                🚀 Create Poll
+                            </button>
+                            <button
+                                type="button"
+                                onClick={onBack}
+                                className="flex-1 px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 text-white rounded-2xl font-bold hover:shadow-xl button-pop"
+                            >
+                                ❌ Cancel
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            );
+        }
+
+        function PollView({ polls, activePoll, currentUser, users, onAddMovie, onVote, onClosePoll, onUpdateDetails, isConfigured }) {
+            const poll = polls.find(p => p.id === activePoll && p.status === 'open') || polls.filter(p => p.status === 'open')[0];
+            const [showMovieSearch, setShowMovieSearch] = useState(false);
+
+            if (!poll) {
+                return (
+                    <div className="glassmorphism p-12 rounded-3xl shadow-2xl text-center hover-lift">
+                        <div className="text-8xl mb-6">🎬</div>
+                        <h2 className="text-3xl font-bold text-white mb-4">No Active Poll</h2>
+                        <p className="text-gray-300 text-lg">
+                            {currentUser.isAdmin 
+                                ? "Create a new poll to get the party started! 🎉" 
+                                : "Hang tight! An admin will create a poll soon! 🍿"}
+                        </p>
+                    </div>
+                );
+            }
+
+            const userHasVoted = poll.votes[currentUser.id] || [];
+            const voteCount = {};
+            Object.values(poll.votes).forEach(votes => {
+                votes.forEach(movieId => {
+                    voteCount[movieId] = (voteCount[movieId] || 0) + 1;
+                });
+            });
+
+            const maxVotes = Math.min(3, poll.movies.length);
+
+            return (
+                <div className="space-y-6">
+                    <div className="glassmorphism p-8 rounded-3xl shadow-2xl hover-lift">
+                        <div className="flex justify-between items-start mb-6">
+                            <div>
+                                <h2 className="text-4xl font-bold text-white mb-3 flex items-center gap-3">
+                                    🎪 {poll.weekName}
+                                </h2>
+                                <p className="text-pink-300 text-lg font-semibold">
+                                    🎬 {poll.movies.length} movies • 👥 {Object.keys(poll.votes).length} voters
+                                    {isConfigured && <span className="text-xs ml-2 text-green-300">• 🔄 Live Updates</span>}
+                                </p>
+                            </div>
+                            {currentUser.isAdmin && (
+                                <button
+                                    onClick={() => {
+                                        if (window.confirm('Are you sure you want to close this poll?')) {
+                                            onClosePoll(poll.id);
+                                        }
+                                    }}
+                                    className="px-6 py-3 bg-gradient-to-r from-red-500 to-pink-500 text-white rounded-2xl hover:shadow-xl button-pop font-bold"
+                                >
+                                    🏁 Close Poll
+                                </button>
+                            )}
+                        </div>
+
+                        {currentUser.isAdmin && (
+                            <PollDetailsEditor poll={poll} onUpdate={(details) => onUpdateDetails(poll.id, details)} />
+                        )}
+
+                        {poll.location && (
+                            <div className="bg-gradient-to-r from-blue-900 to-purple-900 bg-opacity-50 p-6 rounded-2xl mb-6 text-white border-2 border-blue-400 border-opacity-30">
+                                <p className="text-lg mb-2"><strong>📍 Location:</strong> {poll.location}</p>
+                                {poll.dateTime && <p className="text-lg mb-2"><strong>🕐 Date & Time:</strong> {poll.dateTime}</p>}
+                                {poll.food && <p className="text-lg"><strong>🍕 Snacks:</strong> {poll.food}</p>}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="glassmorphism p-8 rounded-3xl shadow-2xl">
+                        <div className="flex justify-between items-center mb-6">
+                            <h3 className="text-3xl font-bold text-white flex items-center gap-2">
+                                🎞️ Movie Lineup
+                            </h3>
+                            <button
+                                onClick={() => setShowMovieSearch(!showMovieSearch)}
+                                className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-2xl hover:shadow-xl button-pop font-bold"
+                            >
+                                {showMovieSearch ? '❌ Cancel' : '➕ Add Movie'}
+                            </button>
+                        </div>
+
+                        {showMovieSearch && (
+                            <MovieSearch 
+                                onAddMovie={(movie) => {
+                                    onAddMovie(poll.id, movie, currentUser.id);
+                                    setShowMovieSearch(false);
+                                }} 
+                            />
+                        )}
+
+                        <div className="space-y-4 mt-6">
+                            {poll.movies.length === 0 ? (
+                                <div className="text-center py-12">
+                                    <div className="text-6xl mb-4">🎬</div>
+                                    <p className="text-gray-300 text-xl">No movies yet. Add the first one! 🌟</p>
+                                </div>
+                            ) : (
+                                poll.movies.map(movie => {
+                                    const addedByUser = users.find(u => u.id === movie.addedBy);
+                                    const hasUserVoted = userHasVoted.includes(movie.id);
+                                    const votes = voteCount[movie.id] || 0;
+                                    const totalVoters = Object.keys(poll.votes).length || 1;
+                                    const votePercentage = Math.round((votes / totalVoters) * 100);
+
+                                    return (
+                                        <MovieCard 
+                                            key={movie.id}
+                                            movie={movie}
+                                            addedByUser={addedByUser}
+                                            hasUserVoted={hasUserVoted}
+                                            votes={votes}
+                                            votePercentage={votePercentage}
+                                            onVote={() => onVote(poll.id, movie.id)}
+                                        />
+                                    );
+                                })
+                            )}
+                        </div>
+
+                        {poll.movies.length > 0 && (
+                            <div className="mt-6 text-center bg-gradient-to-r from-purple-900 to-pink-900 bg-opacity-50 p-4 rounded-2xl border-2 border-purple-400 border-opacity-30">
+                                <p className="text-white text-lg font-bold">
+                                    ⭐ You've voted for {userHasVoted.length} / {maxVotes} movies
+                                </p>
+                                <p className="text-pink-300 text-sm mt-1">
+                                    {maxVotes - userHasVoted.length > 0 
+                                        ? `${maxVotes - userHasVoted.length} vote${maxVotes - userHasVoted.length > 1 ? 's' : ''} remaining`
+                                        : 'All votes used!'}
+                                </p>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        function MovieCard({ movie, addedByUser, hasUserVoted, votes, votePercentage, onVote }) {
+            return (
+                <div className="movie-card glassmorphism p-6 rounded-2xl flex gap-4 hover-lift">
+                    <img 
+                        src={movie.poster} 
+                        alt={movie.title}
+                        className="w-32 h-48 object-cover rounded-xl shadow-lg"
+                    />
+                    <div className="flex-1">
+                        <h4 className="text-2xl font-bold text-white mb-1">{movie.title}</h4>
+                        <p className="text-pink-300 text-sm mb-3 font-semibold">📅 {movie.year}</p>
+                        <p className="text-gray-300 text-sm mb-4 line-clamp-2">{movie.overview}</p>
+                        <div className="flex gap-3 mb-3 flex-wrap">
+                            {movie.trailer && (
+                                <a 
+                                    href={movie.trailer} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer"
+                                    className="text-blue-400 hover:text-blue-300 text-sm font-semibold flex items-center gap-1 hover:underline"
+                                >
+                                    🎬 Watch Trailer
+                                </a>
+                            )}
+                            {movie.streaming && (
+                                <span className="text-green-400 text-sm font-semibold flex items-center gap-1">
+                                    📺 {movie.streaming}
+                                </span>
+                            )}
+                        </div>
+                        <p className="text-gray-400 text-sm mb-4">🎭 Added by: <span className="text-purple-300 font-semibold">{addedByUser?.nickname || 'Unknown'}</span></p>
+                        
+                        {/* Vote Progress Bar */}
+                        <div className="mb-3">
+                            <div className="w-full bg-gray-700 rounded-full h-2 overflow-hidden">
+                                <div 
+                                    className="bg-gradient-to-r from-yellow-400 to-orange-500 h-full transition-all duration-500"
+                                    style={{ width: `${votePercentage}%` }}
+                                ></div>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-4">
+                            <button
+                                onClick={onVote}
+                                className={`px-6 py-2 rounded-xl font-bold button-pop transition-all ${
+                                    hasUserVoted 
+                                        ? 'bg-gradient-to-r from-green-500 to-emerald-500 text-white shadow-xl' 
+                                        : 'bg-gradient-to-r from-gray-600 to-gray-700 text-white hover:from-gray-500 hover:to-gray-600'
+                                }`}
+                            >
+                                {hasUserVoted ? '✓ Voted!' : '⭐ Vote'}
+                            </button>
+                            <span className="text-yellow-300 text-xl font-bold flex items-center gap-2">
+                                ⭐ {votes} {votes === 1 ? 'vote' : 'votes'}
+                                <span className="text-sm text-gray-400">({votePercentage}%)</span>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function MovieSearch({ onAddMovie }) {
+            const [query, setQuery] = useState('');
+            const [results, setResults] = useState([]);
+            const [loading, setLoading] = useState(false);
+            const [placeholder, setPlaceholder] = useState(searchPlaceholders[0]);
+
+            useEffect(() => {
+                const interval = setInterval(() => {
+                    setPlaceholder(searchPlaceholders[Math.floor(Math.random() * searchPlaceholders.length)]);
+                }, 3000);
+                return () => clearInterval(interval);
+            }, []);
+
+            const searchMovies = async () => {
+                if (!query.trim()) return;
+                
+                setLoading(true);
+                try {
+                    const response = await fetch(
+                        `${TMDB_BASE_URL}/search/movie?api_key=${TMDB_API_KEY}&query=${encodeURIComponent(query)}`
+                    );
+                    const data = await response.json();
+                    setResults(data.results || []);
+                } catch (error) {
+                    console.error('Error searching movies:', error);
+                    alert('Failed to search movies. Please try again.');
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const getMovieDetails = async (movieId) => {
+                try {
+                    const [detailsRes, videosRes] = await Promise.all([
+                        fetch(`${TMDB_BASE_URL}/movie/${movieId}?api_key=${TMDB_API_KEY}`),
+                        fetch(`${TMDB_BASE_URL}/movie/${movieId}/videos?api_key=${TMDB_API_KEY}`)
+                    ]);
+                    
+                    const details = await detailsRes.json();
+                    const videos = await videosRes.json();
+                    
+                    const trailer = videos.results?.find(v => v.type === 'Trailer' && v.site === 'YouTube');
+                    
+                    return {
+                        tmdbId: movieId,
+                        title: details.title,
+                        year: details.release_date?.split('-')[0] || 'Unknown',
+                        overview: details.overview || 'No description available',
+                        poster: details.poster_path ? `${TMDB_IMAGE_BASE}${details.poster_path}` : 'https://via.placeholder.com/500x750?text=No+Poster',
+                        trailer: trailer ? `https://www.youtube.com/watch?v=${trailer.key}` : null,
+                        streaming: 'Check streaming services'
+                    };
+                } catch (error) {
+                    console.error('Error getting movie details:', error);
+                    return null;
+                }
+            };
+
+            return (
+                <div className="bg-gradient-to-r from-blue-900 to-purple-900 bg-opacity-50 p-6 rounded-2xl mb-6 border-2 border-blue-400 border-opacity-30">
+                    <div className="flex gap-3 mb-4">
+                        <input
+                            type="text"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && searchMovies()}
+                            placeholder={placeholder}
+                            className="flex-1 px-6 py-3 rounded-2xl glassmorphism text-white placeholder-gray-300 border-2 border-white border-opacity-20 focus:border-pink-400 focus:outline-none"
+                        />
+                        <button
+                            onClick={searchMovies}
+                            disabled={loading}
+                            className="px-8 py-3 bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-2xl hover:shadow-xl button-pop disabled:opacity-50 font-bold"
+                        >
+                            {loading ? '🔍 Searching...' : '🔍 Search'}
+                        </button>
+                    </div>
+
+                    <div className="space-y-3 max-h-96 overflow-y-auto">
+                        {results.map(movie => (
+                            <div key={movie.id} className="glassmorphism p-4 rounded-xl flex gap-3 items-center hover-lift">
+                                <img 
+                                    src={movie.poster_path ? `${TMDB_IMAGE_BASE}${movie.poster_path}` : 'https://via.placeholder.com/92x138?text=No+Poster'} 
+                                    alt={movie.title}
+                                    className="w-16 h-24 object-cover rounded-lg shadow"
+                                />
+                                <div className="flex-1">
+                                    <h4 className="text-white font-bold text-lg">{movie.title}</h4>
+                                    <p className="text-gray-300 text-sm">📅 {movie.release_date?.split('-')[0] || 'Unknown'}</p>
+                                </div>
+                                <button
+                                    onClick={async () => {
+                                        const details = await getMovieDetails(movie.id);
+                                        if (details) {
+                                            onAddMovie(details);
+                                        }
+                                    }}
+                                    className="px-6 py-2 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-xl hover:shadow-lg button-pop font-bold"
+                                >
+                                    ➕ Add
+                                </button>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        function PollDetailsEditor({ poll, onUpdate }) {
+            const [editing, setEditing] = useState(false);
+            const [details, setDetails] = useState({
+                location: poll.location || '',
+                dateTime: poll.dateTime || '',
+                food: poll.food || ''
+            });
+
+            const handleSave = () => {
+                onUpdate(details);
+                setEditing(false);
+                createEmojiRain('✏️');
+            };
+
+            if (!editing) {
+                return (
+                    <button
+                        onClick={() => setEditing(true)}
+                        className="mb-6 px-6 py-3 bg-gradient-to-r from-yellow-500 to-orange-500 text-white rounded-2xl hover:shadow-xl button-pop font-bold"
+                    >
+                        ✏️ Edit Event Details
+                    </button>
+                );
+            }
+
+            return (
+                <div className="bg-gradient-to-r from-yellow-900 to-orange-900 bg-opacity-50 p-6 rounded-2xl mb-6 space-y-4 border-2 border-yellow-400 border-opacity-30">
+                    <input
+                        type="text"
+                        value={details.location}
+                        onChange={(e) => setDetails({ ...details, location: e.target.value })}
+                        placeholder="📍 Location (e.g., Common Room)"
+                        className="w-full px-6 py-3 rounded-2xl glassmorphism text-white placeholder-gray-300 border-2 border-white border-opacity-20 focus:border-yellow-400 focus:outline-none"
+                    />
+                    <input
+                        type="text"
+                        value={details.dateTime}
+                        onChange={(e) => setDetails({ ...details, dateTime: e.target.value })}
+                        placeholder="🕐 Date & Time (e.g., Friday 7:00 PM)"
+                        className="w-full px-6 py-3 rounded-2xl glassmorphism text-white placeholder-gray-300 border-2 border-white border-opacity-20 focus:border-yellow-400 focus:outline-none"
+                    />
+                    <input
+                        type="text"
+                        value={details.food}
+                        onChange={(e) => setDetails({ ...details, food: e.target.value })}
+                        placeholder="🍕 Food & Snacks (e.g., Pizza, Popcorn, Drinks)"
+                        className="w-full px-6 py-3 rounded-2xl glassmorphism text-white placeholder-gray-300 border-2 border-white border-opacity-20 focus:border-yellow-400 focus:outline-none"
+                    />
+                    <div className="flex gap-3">
+                        <button
+                            onClick={handleSave}
+                            className="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-2xl hover:shadow-xl button-pop font-bold"
+                        >
+                            💾 Save
+                        </button>
+                        <button
+                            onClick={() => setEditing(false)}
+                            className="px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 text-white rounded-2xl hover:shadow-xl button-pop font-bold"
+                        >
+                            ❌ Cancel
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        function PollHistory({ polls, users, currentUser, onDeletePoll }) {
+            const closedPolls = polls.filter(p => p.status === 'closed').sort((a, b) => 
+                new Date(b.closedAt) - new Date(a.closedAt)
+            );
+
+            return (
+                <div className="space-y-6">
+                    <h2 className="text-4xl font-bold text-white flex items-center gap-3">
+                        🏆 Hall of Fame
+                    </h2>
+                    {closedPolls.length === 0 ? (
+                        <div className="glassmorphism p-12 rounded-3xl text-center hover-lift">
+                            <div className="text-8xl mb-4">🏆</div>
+                            <p className="text-gray-300 text-xl">No winners yet. Close a poll to see the magic! ✨</p>
+                        </div>
+                    ) : (
+                        closedPolls.map(poll => {
+                            const winnerAddedBy = users.find(u => u.id === poll.winner?.addedBy);
+                            
+                            return (
+                                <div key={poll.id} className="glassmorphism p-8 rounded-3xl hover-lift">
+                                    <div className="flex justify-between items-start mb-6">
+                                        <h3 className="text-3xl font-bold text-white flex items-center gap-2">
+                                            🎪 {poll.weekName}
+                                        </h3>
+                                        {currentUser.isAdmin && (
+                                            <button
+                                                onClick={() => onDeletePoll(poll.id)}
+                                                className="px-4 py-2 bg-gradient-to-r from-red-500 to-pink-500 text-white rounded-xl hover:shadow-lg button-pop font-bold"
+                                            >
+                                                🗑️ Delete
+                                            </button>
+                                        )}
+                                    </div>
+                                    {poll.winner ? (
+                                        <div className="bg-gradient-to-r from-yellow-900 to-orange-900 bg-opacity-50 p-6 rounded-2xl mb-4 border-2 border-yellow-400 border-opacity-30">
+                                            <h4 className="text-2xl font-bold text-yellow-300 mb-4 flex items-center gap-2">
+                                                🏆 Winner Winner Chicken Dinner! 🏆
+                                            </h4>
+                                            <div className="flex gap-4">
+                                                <img 
+                                                    src={poll.winner.poster} 
+                                                    alt={poll.winner.title}
+                                                    className="w-32 h-48 object-cover rounded-xl shadow-lg"
+                                                />
+                                                <div>
+                                                    <p className="text-white font-bold text-2xl mb-2">{poll.winner.title}</p>
+                                                    <p className="text-pink-300 mb-2">🎭 Suggested by: {winnerAddedBy?.nickname || 'Unknown'}</p>
+                                                    {poll.winner.trailer && (
+                                                        <a 
+                                                            href={poll.winner.trailer} 
+                                                            target="_blank" 
+                                                            rel="noopener noreferrer"
+                                                            className="text-blue-400 hover:text-blue-300 hover:underline font-semibold"
+                                                        >
+                                                            🎬 Watch Trailer
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p className="text-gray-300 text-lg">😢 No winner (no votes cast)</p>
+                                    )}
+                                    
+                                    {poll.location && (
+                                        <div className="text-gray-300">
+                                            <p className="text-lg">📍 {poll.location}</p>
+                                            {poll.dateTime && <p className="text-lg">🕐 {poll.dateTime}</p>}
+                                            {poll.food && <p className="text-lg">🍕 {poll.food}</p>}
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
+            );
+        }
+
+        function AdminView({ users, onToggleAdmin, currentUser, isConfigured }) {
+            return (
+                <div className="glassmorphism p-8 rounded-3xl shadow-2xl hover-lift">
+                    <h2 className="text-4xl font-bold text-white mb-8 flex items-center gap-3">
+                        ⚙️ User Management
+                        {isConfigured && <span className="text-sm text-green-300 font-normal ml-2">(Live sync enabled)</span>}
+                    </h2>
+                    <div className="space-y-4">
+                        {users.length === 0 ? (
+                            <p className="text-gray-300 text-center py-8">No users yet</p>
+                        ) : (
+                            users.map(user => (
+                                <div key={user.id} className="glassmorphism p-6 rounded-2xl flex justify-between items-center hover-lift">
+                                    <div>
+                                        <span className="text-white font-bold text-xl">{user.nickname}</span>
+                                        {user.isAdmin && <span className="ml-3 text-2xl">👑</span>}
+                                        {user.id === currentUser.id && <span className="ml-3 text-blue-400 font-semibold">(You)</span>}
+                                    </div>
+                                    <button
+                                        onClick={() => onToggleAdmin(user.id)}
+                                        disabled={user.id === currentUser.id}
+                                        className={`px-6 py-3 rounded-2xl font-bold button-pop ${
+                                            user.id === currentUser.id 
+                                                ? 'bg-gray-600 opacity-50 cursor-not-allowed'
+                                                : user.isAdmin 
+                                                    ? 'bg-gradient-to-r from-red-500 to-pink-500 hover:shadow-xl' 
+                                                    : 'bg-gradient-to-r from-green-500 to-emerald-500 hover:shadow-xl'
+                                        } text-white`}
+                                    >
+                                        {user.id === currentUser.id 
+                                            ? "Can't modify self" 
+                                            : user.isAdmin 
+                                                ? '👑 Remove Admin' 
+                                                : '⭐ Make Admin'}
+                                    </button>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        function ProfileView({ currentUser, onUpdateNickname }) {
+            const [isEditing, setIsEditing] = useState(false);
+            const [newNickname, setNewNickname] = useState(currentUser.nickname);
+
+            const handleSave = () => {
+                if (newNickname.trim() && newNickname.trim() !== currentUser.nickname) {
+                    onUpdateNickname(newNickname);
+                    setIsEditing(false);
+                    createEmojiRain('✨');
+                } else if (!newNickname.trim()) {
+                    alert('Nickname cannot be empty!');
+                } else {
+                    setIsEditing(false);
+                }
+            };
+
+            const handleCancel = () => {
+                setNewNickname(currentUser.nickname);
+                setIsEditing(false);
+            };
+
+            return (
+                <div className="glassmorphism p-8 rounded-3xl shadow-2xl max-w-2xl hover-lift">
+                    <h2 className="text-4xl font-bold text-white mb-8 flex items-center gap-3">
+                        👤 My Profile
+                    </h2>
+                    
+                    <div className="space-y-6">
+                        <div className="glassmorphism p-6 rounded-2xl">
+                            <label className="block text-gray-300 text-sm mb-3 font-semibold">NICKNAME</label>
+                            {isEditing ? (
+                                <div className="space-y-4">
+                                    <input
+                                        type="text"
+                                        value={newNickname}
+                                        onChange={(e) => setNewNickname(e.target.value)}
+                                        className="w-full px-6 py-4 rounded-2xl glassmorphism text-white placeholder-gray-300 border-2 border-white border-opacity-20 focus:outline-none focus:border-pink-400 text-xl"
+                                        autoFocus
+                                    />
+                                    <div className="flex gap-3">
+                                        <button
+                                            onClick={handleSave}
+                                            className="px-6 py-3 bg-gradient-to-r from-green-500 to-emerald-500 text-white rounded-2xl hover:shadow-xl font-bold button-pop"
+                                        >
+                                            💾 Save
+                                        </button>
+                                        <button
+                                            onClick={handleCancel}
+                                            className="px-6 py-3 bg-gradient-to-r from-gray-600 to-gray-700 text-white rounded-2xl hover:shadow-xl font-bold button-pop"
+                                        >
+                                            ❌ Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="flex justify-between items-center">
+                                    <span className="text-white text-3xl font-bold">{currentUser.nickname}</span>
+                                    <button
+                                        onClick={() => setIsEditing(true)}
+                                        className="px-6 py-3 bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-2xl hover:shadow-xl font-bold button-pop"
+                                    >
+                                        ✏️ Edit
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="glassmorphism p-6 rounded-2xl">
+                            <label className="block text-gray-300 text-sm mb-3 font-semibold">ROLE</label>
+                            <div className="flex items-center gap-3">
+                                <span className="text-white text-2xl font-bold">
+                                    {currentUser.isAdmin ? '👑 Administrator' : '👤 Member'}
+                                </span>
+                            </div>
+                            {currentUser.isAdmin && (
+                                <p className="text-gray-400 mt-3">
+                                    You have full access to create polls, manage users, and edit event details. 🎬
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="glassmorphism p-6 rounded-2xl">
+                            <label className="block text-gray-300 text-sm mb-3 font-semibold">ACCOUNT INFO</label>
+                            <div className="text-gray-400 space-y-2">
+                                <p>🆔 User ID: {currentUser.id}</p>
+                                <p>📊 Status: {currentUser.isAdmin ? 'Administrator' : 'Standard User'}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
